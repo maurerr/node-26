@@ -131,6 +131,7 @@ cp deps/v8/src/compiler/turboshaft/int64-lowering-reducer.h \
    "$BS/deps/v8/src/compiler/turboshaft/int64-lowering-reducer.h"
 cp .github/armv7/build.sh "$BS/.github/armv7/build.sh"
 cp .github/armv7/upstream-tag "$BS/.github/armv7/upstream-tag"
+cp -a .github/armv7/patches "$BS/.github/armv7/patches"
 
 cat > "$BS/configure" <<'EOF'
 #!/usr/bin/env bash
@@ -168,23 +169,23 @@ chmod +x "$BS/configure" "$STUBBIN/make" "$STUBBIN/arm-linux-gnueabihf-strip" "$
 
 (
   cd "$BS"
-  PATH="$STUBBIN:$PATH" NODE_ARM_TAG=v24.24.0 NODE_ARM_JOBS=3 \
+  PATH="$STUBBIN:$PATH" NODE_ARM_TAG=v26.15.1 NODE_ARM_JOBS=3 \
     bash .github/armv7/build.sh > "$TMP/build.log"
 )
 cat "$TMP/build.log"
 grep -q -- '--cross-compiling --dest-os=linux --dest-cpu=arm --with-arm-float-abi=hard --with-arm-fpu=neon --prefix=/usr/local' "$BS/configure-args.log"
 grep -q -- '^CC=arm-linux-gnueabihf-gcc$' "$BS/make-env.log"
 grep -q -- '^CXX=arm-linux-gnueabihf-g++$' "$BS/make-env.log"
-grep -q -- 'CC.host=gcc-12 -m32' "$BS/make-args.log"
-grep -q -- 'CXX.host=g++-12 -m32' "$BS/make-args.log"
-grep -q -- '^CC_host=gcc-12 -m32$' "$BS/make-env.log"
-grep -q -- '^CXX_host=g++-12 -m32$' "$BS/make-env.log"
+grep -q -- 'CC.host=gcc -m32' "$BS/make-args.log"
+grep -q -- 'CXX.host=g++ -m32' "$BS/make-args.log"
+grep -q -- '^CC_host=gcc -m32$' "$BS/make-env.log"
+grep -q -- '^CXX_host=g++ -m32$' "$BS/make-env.log"
 grep -q -- '^LDFLAGS=-latomic$' "$BS/make-env.log"
 grep -q -- '^CFLAGS=-mfpu=neon -mfloat-abi=hard$' "$BS/make-env.log"
 grep -q -- '^CXXFLAGS=-mfpu=neon -mfloat-abi=hard$' "$BS/make-env.log"
-[ -f "$BS/out/armv7-dist/node-v24.24.0-linux-armv7.tar.gz" ]
-[ -f "$BS/out/armv7-dist/node-v24.24.0-linux-armv7.tar.gz.sha256" ]
-( cd "$BS/out/armv7-dist" && sha256sum -c node-v24.24.0-linux-armv7.tar.gz.sha256 >/dev/null )
-tar -tzf "$BS/out/armv7-dist/node-v24.24.0-linux-armv7.tar.gz" | grep -q '^\./usr/local/bin/node$'
+[ -f "$BS/out/armv7-dist/node-v26.15.1-linux-armv7.tar.gz" ]
+[ -f "$BS/out/armv7-dist/node-v26.15.1-linux-armv7.tar.gz.sha256" ]
+( cd "$BS/out/armv7-dist" && sha256sum -c node-v26.15.1-linux-armv7.tar.gz.sha256 >/dev/null )
+tar -tzf "$BS/out/armv7-dist/node-v26.15.1-linux-armv7.tar.gz" | grep -q '^\./usr/local/bin/node$'
 
 echo "local workflow tests passed"
