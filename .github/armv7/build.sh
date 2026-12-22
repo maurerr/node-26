@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Cross-build Node.js 24 for 32-bit ARMv7 hard-float with NEON.
+# Run from anywhere inside the patched Node.js checkout.
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+
+shopt -s nullglob
+patches=(.github/armv7/patches/*.patch)
+shopt -u nullglob
+if [ "${#patches[@]}" -eq 0 ]; then
+  echo "ERROR: no patch files found in .github/armv7/patches" >&2
+  exit 1
+fi
+for patch in "${patches[@]}"; do
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    applied=0
+    git apply --check --reverse "$patch" 2>/dev/null && applied=1
+  else
+    applied=0
+    patch -p1 --dry-run --reverse --force < "$patch" >/dev/null 2>&1 && applied=1
+  fi
+  if [ "$applied" -ne 1 ]; then
+    echo "ERROR: patch is not applied: $patch" >&2
+    exit 1
+  fi
+done
+
+case "$(uname -m)" in
+  x86_64)
+    # 32-bit ARM Node needs a 32-bit-compatible host; V8 host tools only support
+    # the arm target from an ia32/x86_64 host (built 32-bit here). Verified on
+    # the local build box and the ubuntu-24.04 runner.
+    HOST_CC_DEFAULT="gcc -m32"
+    HOST_CXX_DEFAULT="g++ -m32"
+    ;;
+  *)
+    echo "ERROR: unsupported build host architecture: $(uname -m)" >&2
+    exit 1
+    ;;
+esac
+
+export CC="${CC:-arm-linux-gnueabihf-gcc}"
+export CXX="${CXX:-arm-linux-gnueabihf-g++}"
+export AR="${AR:-arm-linux-gnueabihf-ar}"
+export CC_host="${CC_host:-$HOST_CC_DEFAULT}"
+export CXX_host="${CXX_host:-$HOST_CXX_DEFAULT}"
+export LDFLAGS="${LDFLAGS:--latomic}"
+# Target-only flags: do NOT add -march=armv7-a here, it would override the
+# zlib ARMv8 CRC object's -march=armv8-a+crc and break GCC 12's feature check.
+export CFLAGS="${CFLAGS:--mfpu=neon -mfloat-abi=hard}"
+export CXXFLAGS="${CXXFLAGS:-$CFLAGS}"
+
+JOBS="${NODE_ARM_JOBS:-$(nproc)}"
+TAG="${NODE_ARM_TAG:-$(cat .github/armv7/upstream-tag 2>/dev/null || echo v24.24.0)}"
+VERSION="${TAG#v}"
+STAGE="$ROOT/out/armv7-stage"
+DIST="$ROOT/out/armv7-dist"
+TARBALL="node-v${VERSION}-linux-armv7.tar.gz"
+
+echo "Building Node.js $TAG for ARMv7 hard-float/NEON with -j$JOBS"
+./configure \
+  --cross-compiling \
+  --dest-os=linux \
+  --dest-cpu=arm \
+  --with-arm-float-abi=hard \
+  --with-arm-fpu=neon \
+  --prefix=/usr/local
+
+# Pass host compilers on the make command line as well: command-line variables
+# override the Makefile's `CC.host ?=` defaults and reach sub-makes.
+echo "Resolved compilers:"
+grep -E '^(CC|CXX)\.(host|target) \?=' out/Makefile
+make -j"$JOBS" CC.host="$CC_host" CXX.host="$CXX_host"
+
+rm -rf "$STAGE" "$DIST"
+mkdir -p "$STAGE" "$DIST"
+make -j"$JOBS" CC.host="$CC_host" CXX.host="$CXX_host" install DESTDIR="$STAGE"
+
+arm-linux-gnueabihf-strip "$STAGE/usr/local/bin/node"
+
+file "$STAGE/usr/local/bin/node"
+
+if command -v qemu-arm-static >/dev/null 2>&1 && [ -e /usr/arm-linux-gnueabihf/lib/ld-linux-armhf.so.3 ]; then
+  QEMU="qemu-arm-static -L /usr/arm-linux-gnueabihf"
+  $QEMU "$STAGE/usr/local/bin/node" --version
+  $QEMU "$STAGE/usr/local/bin/node" -p \
+    'JSON.stringify({version:process.version,arch:process.arch,arm_fpu:process.config.variables.arm_fpu,arm_float_abi:process.config.variables.arm_float_abi})'
+  $QEMU "$STAGE/usr/local/bin/node" -e \
+    'const crypto=require("crypto"),zlib=require("zlib"); const s=Buffer.alloc(100000,7); console.log("sha256",crypto.createHash("sha256").update("ok").digest("hex").slice(0,8),"deflate",zlib.deflateSync(s).length,"inflate",zlib.inflateSync(zlib.deflateSync(s)).length)'
+fi
+
+tar -C "$STAGE" -czf "$DIST/$TARBALL" .
+tar -tzf "$DIST/$TARBALL" >/dev/null
+( cd "$DIST" && sha256sum "$TARBALL" > "$TARBALL.sha256" )
+
+echo "Artifacts:"
+ls -lh "$DIST/$TARBALL" "$DIST/$TARBALL.sha256"
+cat "$DIST/$TARBALL.sha256"
