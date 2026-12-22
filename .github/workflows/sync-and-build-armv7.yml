@@ -32,7 +32,7 @@ jobs:
       changed: ${{ steps.sync.outputs.changed }}
       should_build: ${{ steps.decide.outputs.should_build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: v26-armv7
           fetch-depth: 1
@@ -83,7 +83,7 @@ jobs:
           fi
           git config --system --add safe.directory '*'
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.sync.outputs.commit }}
           fetch-depth: 1
