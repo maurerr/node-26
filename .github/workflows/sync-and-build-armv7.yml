@@ -70,11 +70,13 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
+          # gcc-multilib conflicts with the ARM cross compiler on trixie; install
+          # the versioned multilib packages directly (GCC 14 provides libatomic
+          # for armhf, and qemu-user-static is not needed for the build itself).
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git ca-certificates file build-essential python3 \
-            gcc g++ gcc-multilib g++-multilib libc6-dev-i386 \
-            gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf libatomic1-armhf-cross \
-            qemu-user-static
+            gcc-14-multilib g++-14-multilib libc6-dev-i386 \
+            gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf
           # gcc -m32 on amd64 Debian cannot find <asm/*.h> (they live in the multiarch dir).
           if [ ! -e /usr/include/asm ]; then
             ln -s x86_64-linux-gnu/asm /usr/include/asm
