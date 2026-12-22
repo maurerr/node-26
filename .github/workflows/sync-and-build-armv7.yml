@@ -135,3 +135,5 @@ jobs:
               --title "Node.js ${TAG} ARMv7 (hard-float/NEON)" \
               --notes "Automated ARMv7 hard-float/NEON build of Node.js ${TAG}, synced from nodejs/node."
           fi
+
+# Registered in maurerr/node-26.
