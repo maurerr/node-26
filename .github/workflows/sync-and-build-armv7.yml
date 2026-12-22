@@ -1,4 +1,4 @@
-name: Sync Node.js 24 and build ARMv7
+name: Sync Node.js 26 and build ARMv7
 
 on:
   schedule:
