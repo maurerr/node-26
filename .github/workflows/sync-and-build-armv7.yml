@@ -2,8 +2,8 @@ name: Sync Node.js 26 and build ARMv7
 
 on:
   schedule:
-    # Check hourly for new stable v24.x.y release tags in nodejs/node.
-    - cron: '17 * * * *'
+    # Check daily at 00:17 UTC for new stable release tags in nodejs/node.
+    - cron: '17 0 * * *'
   workflow_dispatch:
     inputs:
       tag:
