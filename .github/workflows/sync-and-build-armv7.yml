@@ -32,7 +32,7 @@ jobs:
       changed: ${{ steps.sync.outputs.changed }}
       should_build: ${{ steps.decide.outputs.should_build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: v26-armv7
           fetch-depth: 1
@@ -83,7 +83,7 @@ jobs:
           fi
           git config --system --add safe.directory '*'
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.sync.outputs.commit }}
           fetch-depth: 1
@@ -94,7 +94,7 @@ jobs:
           NODE_ARM_JOBS: '4'
         run: bash .github/armv7/build.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: node-${{ needs.sync.outputs.tag }}-linux-armv7
           path: |
@@ -107,7 +107,7 @@ jobs:
     if: needs.sync.outputs.should_build == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: node-${{ needs.sync.outputs.tag }}-linux-armv7
           path: dist
